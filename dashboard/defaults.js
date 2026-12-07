@@ -95,7 +95,9 @@ export const DEFAULTS = {
       "enabled": true,
       "pages": 3,
       "include_bids": false,
-      "categories": null
+      "categories": null,
+      "postcode": "1000",
+      "radius_km": 25
     },
     "2dehands_cheap": {
       "enabled": true,
