@@ -35,12 +35,14 @@ def collect(settings: dict, seen: dict, report=lambda **kw: None) -> tuple[list[
     cheap = src.get("2dehands_cheap") or {}
     mp = src.get("marktplaats") or {}
     plan = []
+    # search radius around a postcode (Brussels by default); radius 0 = all Belgium
+    area = tweedehands.area_params(td.get("postcode"), td.get("radius_km"))
     if td.get("enabled", True):
         plan.append(("2dehands", lambda: tweedehands.fetch("2dehands", td.get("categories"), int(td.get("pages", 3)),
-                                                           seen, bool(td.get("include_bids")))))
+                                                           seen, bool(td.get("include_bids")), area=area)))
     if cheap.get("enabled") and cheap.get("categories"):
         plan.append(("2dehands_cheap", lambda: tweedehands.fetch_cheap(cheap.get("categories"), float(cheap.get("max_eur", 5)),
-                                                                       int(cheap.get("pages", 2)), seen)))
+                                                                       int(cheap.get("pages", 2)), seen, area=area)))
     if mp.get("enabled"):
         plan.append(("marktplaats", lambda: tweedehands.fetch("marktplaats", mp.get("categories"), int(mp.get("pages", 2)),
                                                               seen, bool(mp.get("include_bids")))))
