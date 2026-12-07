@@ -62,7 +62,8 @@ DEFAULTS: dict = {
     "night": {"enabled": True, "from": 1, "to": 6},  # no scheduled runs between these local hours
     "digest": {"enabled": True, "hour": 21},  # evening summary in Telegram (Brussels time)
     "sources": {
-        "2dehands": {"enabled": True, "pages": 3, "include_bids": False, "categories": None},  # None = all useful
+        "2dehands": {"enabled": True, "pages": 3, "include_bids": False, "categories": None,  # None = all useful
+                     "postcode": "1000", "radius_km": 25},  # search area for 2dehands (also the cheap ads); 0 km = all Belgium
         "2dehands_cheap": {"enabled": True, "max_eur": 5, "pages": 2,
                            "categories": [1, 895, 1784, 1744, 728, 201]},
         "marktplaats": {"enabled": False, "pages": 2, "include_bids": False, "categories": None},
