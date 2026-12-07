@@ -126,6 +126,7 @@ function fillForms() {
   setVal("#s-home-pc", (s.home?.postcodes || []).join("-"));
   setChk("#s-td", td.enabled !== false); setVal("#s-td-pages", td.pages ?? 3); setChk("#s-td-bids", td.include_bids);
   setVal("#s-td-cats", (td.categories || []).join("\n"));
+  setVal("#s-td-pc", td.postcode ?? "1000"); setVal("#s-td-radius", td.radius_km ?? 25);
   setChk("#s-donnerie", src.donnerie?.enabled !== false);
   setChk("#s-mp", mp.enabled); setVal("#s-mp-pages", mp.pages ?? 2);
   setVal("#w-skip", (s.skip_words || []).join("\n"));
@@ -167,7 +168,9 @@ async function save(part) {
               postcodes: ($("#s-home-pc").value.match(/\d{4}/g) || []).slice(0, 2).map(Number) },
       sources: {
         "2dehands": { enabled: $("#s-td").checked, pages: Math.max(1, Math.min(10, +$("#s-td-pages").value || 3)),
-                      include_bids: $("#s-td-bids").checked, categories: ids($("#s-td-cats").value) },
+                      include_bids: $("#s-td-bids").checked, categories: ids($("#s-td-cats").value),
+                      postcode: ($("#s-td-pc").value.match(/\d{4}/) || [""])[0],
+                      radius_km: $("#s-td-radius").value === "" ? 25 : Math.max(0, Math.min(300, +$("#s-td-radius").value || 0)) },
         "2dehands_cheap": { enabled: $("#s-cheap").checked, max_eur: Math.max(0.5, +$("#s-cheap-max").value || 5),
                      pages: Math.max(1, Math.min(10, +$("#s-cheap-pages").value || 2)), categories: ids($("#s-cheap-cats").value) || [] },
         marktplaats: { enabled: $("#s-mp").checked, pages: Math.max(1, Math.min(10, +$("#s-mp-pages").value || 2)),
