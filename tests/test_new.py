@@ -186,7 +186,7 @@ def test_full_run():
          mock.patch.object(remote, "load_open_finds", lambda s: [{"id": "2dehands_9", "url": "dead"}]), \
          mock.patch.object(remote, "mark_checked", lambda i, a: marked.append((i, a))), \
          mock.patch.object(alive, "is_alive", lambda url: False), \
-         mock.patch.object(main.tweedehands, "fetch", lambda src, cats, pages, seen, bids: ads), \
+         mock.patch.object(main.tweedehands, "fetch", lambda src, cats, pages, seen, bids, **kw: ads), \
          mock.patch.object(main.ai, "analyze_batch", fake_batch), \
          mock.patch.object(telegram, "send_ad", lambda ad, v, silent: tg.append((ad.ad_id, silent))), \
          mock.patch.object(digest, "maybe_send", lambda *a: tg.append("digest")), \
@@ -339,3 +339,28 @@ def test_expected_runs_left_uses_real_pace():
          mock.patch.object(remote, "runs_since", lambda ts: [{}] * 9):  # every 20 min
         full = main.expected_runs_left(now, s)
     assert rare == 5 and full == main.runs_left_today(now, settings=s), (rare, full)
+
+
+def test_area_and_paging():
+    assert tweedehands.area_params("1000", 25) == "&postcode=1000&distanceMeters=25000"
+    assert tweedehands.area_params("1000", 0) == "" and tweedehands.area_params("", 25) == ""
+    urls = []
+
+    class R:
+        status_code, content = 200, b"x"
+
+        def __init__(self, n):
+            self.n = n
+
+        def json(self):
+            return {"listings": [listing(self.n * 100 + i, "FREE") for i in range(30)], "totalResultCount": 500}
+
+    def fake_get(url, **kw):
+        urls.append(url)
+        return R(len(urls))
+    with mock.patch.object(tweedehands, "get", fake_get):
+        out = tweedehands.fetch("2dehands", [1], 3, None, area=tweedehands.area_params("1000", 25))
+    assert len(out) == 90
+    # pages follow each other without gaps (the API returns 30 per page) and keep the area filter
+    assert [u.split("offset=")[1].split("&")[0] for u in urls] == ["0", "30", "60"], urls
+    assert all(u.endswith("&postcode=1000&distanceMeters=25000") for u in urls)
