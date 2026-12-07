@@ -19,7 +19,19 @@ SITES = {
 SEARCH = ("{base}/lrp/api/search?l1CategoryId={cat}&limit={limit}&offset={offset}"
           "&sortBy=SORT_INDEX&sortOrder=DECREASING&viewOptions=list-view"
           "&attributeRanges[]=PriceCents:null:{max_cents}")
-PAGE = 100
+PAGE = 30  # the API ignores bigger limits and returns at most 30 listings per request
+
+
+def area_params(postcode: str | int | None, radius_km: float | int | None) -> str:
+    """Search radius around a postcode (e.g. 1000 = Brussels); empty when the radius is 0 = all Belgium."""
+    try:
+        km = float(radius_km or 0)
+    except (TypeError, ValueError):
+        km = 0
+    pc = str(postcode or "").strip()
+    if km <= 0 or not pc:
+        return ""
+    return f"&postcode={pc}&distanceMeters={int(km * 1000)}"
 
 # 2dehands top-level categories worth checking for free stuff (id: slug). Excluded on purpose:
 # cars (91), motorbikes (678), services (1098), real estate (1032), animals (395), contacts (378),
@@ -35,9 +47,10 @@ CATEGORIES = {
     48: "auto-diversen",
 }
 # Checked by default. Left out after the first run (only 0/10 there, they ate the AI quota):
-# bikes 445, car parts 2600 / 48, DIY & building 239, sport 784, garden 1847 — add them in the dashboard if needed.
+# bikes 445, car parts 2600 / 48, sport 784, garden 1847 — add them in the dashboard if needed.
+# DIY 239 is back since the search is limited to the Brussels area: old tools sell well on eBay.
 # Kids 565 stays for Vinted (LEGO, Playmobil, branded kids' lots); baby gear is dropped by the word filter.
-DEFAULT_FREE_CATS = [c for c in CATEGORIES if c not in (445, 2600, 48, 239, 784, 1847)]
+DEFAULT_FREE_CATS = [c for c in CATEGORIES if c not in (445, 2600, 48, 784, 1847)]
 DEFAULT_CHEAP_CATS = [1, 895, 1784, 1744, 728, 201]
 
 _MONTHS = {"jan": 1, "feb": 2, "mrt": 3, "apr": 4, "mei": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9,
@@ -120,11 +133,11 @@ def parse(data: dict, source: str, base: str, max_eur: float = 0.0, include_bids
     return [a for a in ads if a.ad_id]
 
 
-def _pages(source: str, cat: int, pages: int, max_eur: float, include_bids: bool, label: str):
+def _pages(source: str, cat: int, pages: int, max_eur: float, include_bids: bool, label: str, area: str = ""):
     base = SITES[source]
     for page in range(pages):
         url = SEARCH.format(base=base, cat=cat, limit=PAGE, offset=page * PAGE,
-                            max_cents=int(round(max_eur * 100)))
+                            max_cents=int(round(max_eur * 100))) + area
         try:
             resp = get(url, pause=1.0, headers={"Accept": "application/json"})
             if resp.status_code == 204 or not resp.content:
@@ -143,7 +156,7 @@ def _pages(source: str, cat: int, pages: int, max_eur: float, include_bids: bool
 
 
 def fetch(source: str = "2dehands", categories: list | None = None, pages: int = 3, seen=None,
-          include_bids: bool = False) -> list[Ad]:
+          include_bids: bool = False, area: str = "") -> list[Ad]:
     """Free ads in each category; stops paging a category once it reaches ads we've already processed."""
     out: list[Ad] = []
     for cat in categories or DEFAULT_FREE_CATS:
@@ -152,12 +165,12 @@ def fetch(source: str = "2dehands", categories: list | None = None, pages: int =
         except (TypeError, ValueError):
             continue
         label = f"{source} {CATEGORIES.get(cat, cat)} gratis"
-        out += stop_when_seen(_pages(source, cat, pages, 0.0, include_bids, label), seen, label, quiet_pages=1)
+        out += stop_when_seen(_pages(source, cat, pages, 0.0, include_bids, label, area), seen, label, quiet_pages=1)
     return out
 
 
 def fetch_cheap(categories: list | None, max_eur: float, pages: int = 2, seen=None,
-                source: str = "2dehands") -> list[Ad]:
+                source: str = "2dehands", area: str = "") -> list[Ad]:
     out: list[Ad] = []
     for cat in categories or DEFAULT_CHEAP_CATS:
         try:
@@ -165,6 +178,6 @@ def fetch_cheap(categories: list | None, max_eur: float, pages: int = 2, seen=No
         except (TypeError, ValueError):
             continue
         label = f"{source} {CATEGORIES.get(cat, cat)} ≤{max_eur:g}€"
-        out += stop_when_seen(_pages(source, cat, pages, float(max_eur), False, label), seen, label, quiet_pages=1)
+        out += stop_when_seen(_pages(source, cat, pages, float(max_eur), False, label, area), seen, label, quiet_pages=1)
     return out
 
